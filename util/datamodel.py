@@ -2,6 +2,7 @@
 This module is for classes and functions related to the data structures
 stream_engine uses to model science data.  Data is currently being backed by xray Datasets.
 """
+import csv
 import datetime
 import logging
 
@@ -17,11 +18,62 @@ __author__ = 'Stephen Zakrewsky'
 
 log = logging.getLogger(__name__)
 
-
 FILL_VALUES = app.config['FILL_VALUES']
 LAT_FILL = app.config['LAT_FILL']
 LON_FILL = app.config['LON_FILL']
 DEPTH_FILL = app.config['DEPTH_FILL']
+
+
+def _load_gcmd_lookup(path: str) -> dict[str, dict]:
+    """Load ooi_gcmd_keyword_lookup.csv keyed on instrument_class."""
+    lookup = {}
+    with open(path, newline='', encoding='utf-8-sig') as fh:
+        for row in csv.DictReader(fh):
+            lookup[row['instrument_class']] = row
+    return lookup
+
+
+def _load_node_vocab_lookup(path: str) -> dict[str, dict]:
+    """Load ooi_node_vocab_lookup.csv keyed on node_prefix."""
+    lookup = {}
+    with open(path, newline='', encoding='utf-8-sig') as fh:
+        for row in csv.DictReader(fh):
+            lookup[row['node_prefix']] = row
+    return lookup
+
+
+def _load_citation_lookup(path: str) -> dict[str, dict]:
+    """Load ooi_site_citation_lookup.csv keyed on site_code (plain
+    8-char site code or compound site_code-node key)."""
+    lookup = {}
+    with open(path, newline='', encoding='utf-8-sig') as fh:
+        for row in csv.DictReader(fh):
+            lookup[row['site_code']] = row
+    return lookup
+
+
+_GCMD_LOOKUP: dict[str, dict] = _load_gcmd_lookup(
+    app.config['NETCDF_GCMD_KEYWORD_CSV']
+)
+
+_NODE_VOCAB_LOOKUP: dict[str, dict] = _load_node_vocab_lookup(
+    app.config['NETCDF_NODE_VOCAB_CSV']
+)
+
+_CITATION_LOOKUP: dict[str, dict] = _load_citation_lookup(
+    app.config['NETCDF_CITATION_CSV']
+)
+
+# Sorted longest-first so startswith matching prefers the most specific
+# key where one key is a prefix of another (e.g. SPKIR before SP,
+# CPMENG before ENG, SBI before SB).
+_GCMD_KEYS_BY_LENGTH: list[str] = sorted(
+    _GCMD_LOOKUP.keys(), key=len, reverse=True
+)
+_NODE_PREFIXES_BY_LENGTH: list[str] = sorted(
+    _NODE_VOCAB_LOOKUP.keys(), key=len, reverse=True
+)
+
 
 
 def _get_ds_attrs(stream_key, request_uuid):
@@ -32,33 +84,31 @@ def _get_ds_attrs(stream_key, request_uuid):
         'sensor': stream_key.sensor,
         'collection_method': stream_key.method,
         'stream': stream_key.stream.name,
-        'title': '{:s} for {:s}'.format(app.config['NETCDF_TITLE'], refdes),
-        'institution': '{:s}'.format(app.config['NETCDF_INSTITUTION']),
         'source': '{:s}'.format(refdes),
         'history': '{:s} {:s}'.format(datetime.datetime.utcnow().isoformat(), app.config['NETCDF_HISTORY_COMMENT']),
+        'institution': '{:s}'.format(app.config['NETCDF_INSTITUTION']),
+        'program': '{:s}'.format(app.config['NETCDF_PROGRAM']),
         'references': '{:s}'.format(app.config['NETCDF_REFERENCE']),
         'comment': '{:s}'.format(app.config['NETCDF_COMMENT']),
         'Conventions': '{:s}'.format(app.config['NETCDF_CONVENTIONS']),
-        'Metadata_Conventions': '{:s}'.format(app.config['NETCDF_METADATA_CONVENTIONS']),
-        'feature_Type': '{:s}'.format(app.config['NETCDF_FEATURE_TYPE']),
         'featureType': '{:s}'.format(app.config['NETCDF_FEATURE_TYPE']),
         'cdm_data_type': '{:s}'.format(app.config['NETCDF_CDM_DATA_TYPE']),
-        'nodc_template_version': '{:s}'.format(app.config['NETCDF_NODC_TEMPLATE_VERSION']),
         'standard_name_vocabulary': '{:s}'.format(app.config['NETCDF_STANDARD_NAME_VOCABULARY']),
-        'summary': '{:s}'.format(app.config['NETCDF_SUMMARY']),
         'uuid': '{:s}'.format(str(request_uuid)),
         'requestUUID': '{:s}'.format(str(request_uuid)),
         'id': '{:s}'.format(refdes),
         'naming_authority': '{:s}'.format(app.config['NETCDF_NAMING_AUTHORITY']),
         'creator_name': '{:s}'.format(app.config['NETCDF_CREATOR_NAME']),
         'creator_url': '{:s}'.format(app.config['NETCDF_CREATOR_URL']),
+        'creator_type': '{:s}'.format(app.config['NETCDF_CREATOR_TYPE']),
+        'creator_institution': '{:s}'.format(app.config['NETCDF_CREATOR_INSTITUTION']),
+        'creator_sector': '{:s}'.format(app.config['NETCDF_CREATOR_SECTOR']),
+        'creator_country': '{:s}'.format(app.config['NETCDF_CREATOR_COUNTRY']),
         'infoUrl': '{:s}'.format(app.config['NETCDF_INFO_URL']),
         'sourceUrl': '{:s}'.format(app.config['NETCDF_SOURCE_URL']),
         'creator_email': '{:s}'.format(app.config['NETCDF_CREATOR_EMAIL']),
         'project': '{:s}'.format(app.config['NETCDF_PROJECT']),
         'processing_level': '{:s}'.format(app.config['NETCDF_PROCESSING_LEVEL']),
-        'keywords_vocabulary': '{:s}'.format(app.config['NETCDF_KEYWORDS_VOCABULARY']),
-        'keywords': '{:s}'.format(app.config['NETCDF_KEYWORDS']),
         'acknowledgement': '{:s}'.format(app.config['NETCDF_ACKNOWLEDGEMENT']),
         'contributor_name': '{:s}'.format(app.config['NETCDF_CONTRIBUTOR_NAME']),
         'contributor_role': '{:s}'.format(app.config['NETCDF_CONTRIBUTOR_ROLE']),
@@ -67,8 +117,82 @@ def _get_ds_attrs(stream_key, request_uuid):
         'publisher_name': '{:s}'.format(app.config['NETCDF_PUBLISHER_NAME']),
         'publisher_url': '{:s}'.format(app.config['NETCDF_PUBLISHER_URL']),
         'publisher_email': '{:s}'.format(app.config['NETCDF_PUBLISHER_EMAIL']),
+        'publisher_type': '{:s}'.format(app.config['NETCDF_PUBLISHER_TYPE']),
+        'publisher_institution': '{:s}'.format(app.config['NETCDF_PUBLISHER_INSTITUTION']),
+        'publisher_country': '{:s}'.format(app.config['NETCDF_PUBLISHER_COUNTRY']),
         'license': '{:s}'.format(app.config['NETCDF_LICENSE']),
     }
+
+    # --- GCMD keyword / instrument metadata (per instrument class) ---
+    instrument_class = _get_instrument_class(stream_key.sensor)
+    gcmd_row = _GCMD_LOOKUP.get(instrument_class, _GCMD_LOOKUP['UNKNOWN'])
+
+    attrs['summary'] = gcmd_row['summary']
+
+    science_kw = gcmd_row.get('science_keywords', '').strip()
+    if science_kw:
+        attrs['keywords'] = science_kw
+        attrs['keywords_vocabulary'] = app.config['NETCDF_KEYWORDS_VOCABULARY']
+
+    instrument_kw = gcmd_row.get('instrument_keywords', '').strip()
+    if instrument_kw:
+        attrs['instrument'] = instrument_kw
+        attrs['instrument_vocabulary'] = app.config['NETCDF_INSTRUMENT_VOCABULARY']
+
+    source_url = gcmd_row.get('source_url', '').strip()
+    if source_url:
+        attrs['metadata_link'] = source_url
+
+    instrument_family = gcmd_row.get('instrument_family', '').strip()
+
+    # --- platform / node description (per node prefix) ---
+    node_row = _get_node_vocab(stream_key.node)
+    node_description = ''
+    if node_row:
+        attrs['platform'] = node_row['platform_type']
+        node_description = node_row.get('node_description', '').strip()
+
+    # --- site identity / citation (compound key first, then site code) ---
+    citation_row = (
+            _CITATION_LOOKUP.get(
+                '{:s}-{:s}'.format(stream_key.subsite, stream_key.node)
+            )
+            or _CITATION_LOOKUP.get(stream_key.subsite)
+    )
+    if citation_row:
+        title_parts = [
+            part for part in (
+                citation_row.get('array_name', '').strip(),
+                citation_row.get('site_title', '').strip(),
+                node_description,
+                instrument_family,
+            )
+            if part
+        ]
+        if title_parts:
+            attrs['title'] = ' '.join(title_parts)
+
+        array_url = citation_row.get('array_url', '').strip()
+        if array_url:
+            attrs['creator_url'] = array_url
+
+        site_doi = citation_row.get('site_doi', '').strip()
+        site_url = citation_row.get('site_url', '').strip()
+        if site_doi:
+            attrs['references'] = '{:s}; https://doi.org/{:s}'.format(
+                app.config['NETCDF_REFERENCE'], site_doi
+            )
+        elif site_url:
+            attrs['references'] = '{:s}; {:s}'.format(
+                app.config['NETCDF_REFERENCE'], site_url
+            )
+
+        site_citation = citation_row.get('site_citation', '').strip()
+        if site_citation:
+            attrs['citation'] = site_citation
+    else:
+        attrs['title'] = ' '.join(filter(None, [instrument_family, refdes]))
+
     return attrs
 
 
@@ -340,3 +464,40 @@ def _get_fill_value(param):
         log.error('Invalid fill value specified for parameter: %r (%r)', param, e)
         return FILL_VALUES.get(encoding)
 
+
+def _get_instrument_class(sensor: str) -> str:
+    """
+    Extract the OOI instrument class code from the sensor token of a
+    reference designator (e.g. '03-CTDBPD000' -> 'CTDBP',
+    '07-D1000A301' -> 'D1000', '05-IP1' -> 'IP').
+
+    Strips the port prefix, then returns the first (longest) key from
+    the GCMD lookup table that the remainder begins with. Falls back to
+    'UNKNOWN', which is also a row in the lookup table covering
+    engineering and infrastructure streams.
+    """
+    sensor_body = sensor.split('-', 1)[-1]
+    for key in _GCMD_KEYS_BY_LENGTH:
+        if sensor_body.startswith(key):
+            return key
+    log.warning(
+        'No GCMD instrument class match for sensor token: %s', sensor
+    )
+    return 'UNKNOWN'
+
+
+def _get_node_vocab(node: str) -> dict | None:
+    """
+    Resolve the node vocabulary row for a node code (e.g. 'MFD37' -> MF
+    row, 'SBI01' -> SBI row, 'PN01C' -> PN row).
+
+    Returns the first node_vocab row whose node_prefix the node code
+    begins with, longest-first so inductive-modem prefixes (SBI, RII,
+    MFI) win over their parents (SB, RI, MF). Returns None if no prefix
+    matches.
+    """
+    for prefix in _NODE_PREFIXES_BY_LENGTH:
+        if node.startswith(prefix):
+            return _NODE_VOCAB_LOOKUP[prefix]
+    log.warning('No node vocab match for node code: %s', node)
+    return None

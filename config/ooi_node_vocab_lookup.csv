@@ -1,0 +1,30 @@
+﻿node_prefix,platform_type,node_description
+A,auv,Autonomous Underwater Vehicle
+DP,profiler,Cabled Deep Profiler Mooring Wire-Following Profiler
+G,glider,G3 Slocum Glider
+GL,glider,G2 Slocum Glider
+LJ,seafloor,Cabled Low-Power Junction Box
+LV,seafloor,Cabled Low-Voltage Node
+MF,seafloor,Seafloor Multi-Function Node
+MFI,seafloor,Seafloor Multi-Function Node (Inductive Modem)
+MJ,seafloor,Cabled Medium-Power Junction Box
+MPM,midwater,Mooring Riser Float
+PC,midwater,Cabled Shallow Profiler Mooring Platform Interface Controller
+PD,profiler,Cabled Deep Profiler Mooring Docking Station
+PG,glider,Profiling Glider
+PN,seafloor,Cabled Primary Node
+RI,midwater,Mooring Riser
+RIC,midwater,Near Surface Instrument Frame
+RID,midwater,Near Surface Instrument Frame
+RII,midwater,Mooring Riser (Inductive Modem)
+SB,buoy,Surface Buoy
+SBI,buoy,Surface Buoy (Inductive Modem)
+SC,midwater,Cabled Shallow Profiler Mooring Winch Controller
+SF,profiler,Cabled Shallow Profiler Mooring Science Pod
+SP,profiler,Surface Piercing Profiler
+WFP,profiler,Wire-Following Profiler
+F,shore_station,Force 10 Network Switch
+OTN,shore_station,Optical Transport Network
+PFE,shore_station,Power Feed Equipment
+TS,shore_station,Time Server
+UPS,shore_station,Uninterruptible Power Supply
